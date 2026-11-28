@@ -1,10 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "git": {
-    "deploymentEnabled": {
-      "codex/post-detail-preview-qa": false
-    }
-  },
   "crons": [
     {
       "path": "/api/internal/review-images/cleanup",

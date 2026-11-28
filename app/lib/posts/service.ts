@@ -2,6 +2,7 @@ import {
   BAD_REVIEW_OPTION_LABEL_MAP,
   GOOD_REVIEW_OPTION_LABEL_MAP,
 } from "@/app/constants/reviewOptions";
+import type { PostDetailGuestTiming } from "@/app/lib/observability/postDetailGuestTiming";
 import {
   type ReviewImageRelationRow,
   toPublicReviewImage,
@@ -645,16 +646,23 @@ export async function deletePost({ postId, userId }: DeletePostParams) {
   return { status: "ok" as const };
 }
 
-export async function getPostDetail(postId: string, currentUserId?: string) {
+export async function getPostDetail(
+  postId: string,
+  currentUserId?: string,
+  timing?: Pick<PostDetailGuestTiming, "measure">,
+) {
   const supabase = createSupabaseServerClient();
 
-  const { data: post, error: postError } = await supabase
+  const fetchPost = () => supabase
     .from("posts")
     .select(
       "id,user_id,category_id,region_id,store_name,title,content,menu_name,good_points,bad_points,overall_review,view_count,like_count,created_at,updated_at,author:users!posts_user_id_fkey(anonymous_id),category:categories!posts_category_id_fkey(id,name,slug,is_active),region:regions!posts_region_id_fkey(id,name,slug,is_active),image:review_images!review_images_post_id_fkey(status,detail_object_key,thumbnail_object_key,width,height)",
     )
     .eq("id", postId)
     .maybeSingle<PostWithRelationsRow>();
+  const { data: post, error: postError } = await (timing
+    ? timing.measure("supabaseLookupMs", fetchPost)
+    : fetchPost());
 
   if (postError) {
     throw new Error(postError.message);
