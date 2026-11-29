@@ -12,6 +12,15 @@ const NEXT_AUTH_SESSION_COOKIE_NAMES = [
   "__Secure-next-auth.session-token",
 ] as const;
 
+export function hasIncomingAuthSessionCookie(cookieHeader: string | null) {
+  return cookieHeader?.split(";").some((part) => {
+    const separator = part.indexOf("=");
+    const name = (separator < 0 ? part : part.slice(0, separator)).trim();
+    // Next.js accepts bare names; NextAuth treats session-prefixed names as potential chunks.
+    return NEXT_AUTH_SESSION_COOKIE_NAMES.some((prefix) => name.startsWith(prefix));
+  }) ?? false;
+}
+
 type AuthAccountRow = {
   user_id: string;
   provider_account_id: string;

@@ -1,6 +1,8 @@
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { authOptions } from "@/app/lib/auth/options";
+import { hasIncomingAuthSessionCookie } from "@/app/lib/auth/sessionSecurity";
+import { createPostDetailGuestTiming } from "@/app/lib/observability/postDetailGuestTiming";
 import { deletePost, getPostDetail, updatePost } from "@/app/lib/posts/service";
 import { isUuid, parseReviewWriteInput } from "@/app/lib/posts/reviewInput";
 import { buildStructuredReviewContent } from "@/app/lib/posts/structuredReview";
@@ -15,12 +17,22 @@ type RouteContext = {
 
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
 
-export async function GET(request: Request, context: RouteContext) {
+function hasNoIncomingSessionCookie(request: Request) {
   try {
-    const rateLimitResponse = await enforceRateLimit({
+    return !hasIncomingAuthSessionCookie(request.headers.get("cookie"));
+  } catch {
+    return false;
+  }
+}
+
+export async function GET(request: Request, context: RouteContext) {
+  const timing = createPostDetailGuestTiming(request.method);
+  try {
+    const checkRateLimit = () => enforceRateLimit({
       identifier: getRequestIp(request),
       policy: "posts",
     });
+    const rateLimitResponse = await (timing ? timing.measure("rateLimitMs", checkRateLimit) : checkRateLimit());
 
     if (rateLimitResponse) {
       return rateLimitResponse;
@@ -40,8 +52,14 @@ export async function GET(request: Request, context: RouteContext) {
       );
     }
 
-    const session = await getServerSession(authOptions);
-    const post = await getPostDetail(postId, session?.user?.id);
+    const readSession = () => getServerSession(authOptions);
+    const session = await (timing ? timing.measure("sessionMs", readSession) : readSession());
+    const guestTiming = timing && session === null && hasNoIncomingSessionCookie(request)
+      ? timing
+      : undefined;
+    const post = await (guestTiming
+      ? getPostDetail(postId, undefined, guestTiming)
+      : getPostDetail(postId, session?.user?.id));
 
     if (!post) {
       return NextResponse.json(
@@ -55,11 +73,13 @@ export async function GET(request: Request, context: RouteContext) {
       );
     }
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       data: { post },
       message: "리뷰를 조회했습니다.",
     });
+    guestTiming?.finish();
+    return response;
   } catch {
     return NextResponse.json(
       {
