@@ -1,5 +1,6 @@
 import "server-only";
 
+import { createHash, timingSafeEqual } from "node:crypto";
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 import { NextResponse } from "next/server";
@@ -21,15 +22,71 @@ export type RateLimitPolicy =
   | "search"
   | "withdrawal";
 
+const QA_BRANCH = "codex/post-detail-preview-qa";
+const PRODUCTION_REDIS_HOST_SHA256 =
+  "d43e731c26a91157e5f8ec2004ee82ff4121c307c501eecbe1fb200e370f4f4a";
+const vercelEnv = process.env.VERCEL_ENV;
+const gitBranch = process.env.VERCEL_GIT_COMMIT_REF;
+const qaRedisFingerprint = process.env.POST_DETAIL_QA_REDIS_FINGERPRINT;
+// A deployment without Git metadata must not silently bypass the Preview guard.
+const requiresQaProof =
+  gitBranch === QA_BRANCH ||
+  qaRedisFingerprint !== undefined ||
+  (!gitBranch?.trim() &&
+    vercelEnv !== "production" &&
+    (process.env.NODE_ENV === "production" ||
+      vercelEnv !== undefined ||
+      process.env.VERCEL === "1"));
+const failsClosed = requiresQaProof || process.env.NODE_ENV === "production";
+
+function isApprovedQaRedis(url: string, token: string) {
+  if (gitBranch !== QA_BRANCH || vercelEnv !== "preview") {
+    return false;
+  }
+
+  if (
+    !qaRedisFingerprint ||
+    !/^[a-f0-9]{64}$/.test(qaRedisFingerprint) ||
+    !/^[A-Za-z0-9+/=_.-]{20,4096}$/.test(token)
+  ) {
+    return false;
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return false;
+  }
+
+  if (
+    parsed.protocol !== "https:" ||
+    parsed.port !== "" ||
+    !/^[a-z0-9][a-z0-9.-]*\.upstash\.io$/.test(parsed.hostname) ||
+    (url !== parsed.origin && url !== `${parsed.origin}/`)
+  ) {
+    return false;
+  }
+
+  const hostHash = createHash("sha256").update(parsed.hostname).digest("hex");
+  if (hostHash === PRODUCTION_REDIS_HOST_SHA256) {
+    return false;
+  }
+
+  const actual = createHash("sha256").update(parsed.origin).update("\0").update(token).digest();
+  return timingSafeEqual(actual, Buffer.from(qaRedisFingerprint, "hex"));
+}
+
 const redisUrl = process.env.UPSTASH_REDIS_REST_URL;
 const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN;
 const rateLimitIdentifierSecret = process.env.RATE_LIMIT_IDENTIFIER_SECRET;
 const isConfigured = Boolean(
   redisUrl &&
     redisToken &&
-    isValidRateLimitIdentifierSecret(rateLimitIdentifierSecret),
+    isValidRateLimitIdentifierSecret(rateLimitIdentifierSecret) &&
+    (!requiresQaProof || isApprovedQaRedis(redisUrl, redisToken)),
 );
-const environment = process.env.VERCEL_ENV ?? process.env.NODE_ENV ?? "development";
+const environment = vercelEnv ?? process.env.NODE_ENV ?? "development";
 
 const redis = isConfigured
   ? new Redis({
@@ -115,9 +172,7 @@ export async function enforceRateLimit({
   const limiter = limiters[policy];
 
   if (!limiter) {
-    return process.env.NODE_ENV === "production"
-      ? unavailableResponse(policy, "configuration_missing")
-      : null;
+    return failsClosed ? unavailableResponse(policy, "configuration_missing") : null;
   }
 
   try {
@@ -156,8 +211,6 @@ export async function enforceRateLimit({
       },
     );
   } catch {
-    return process.env.NODE_ENV === "production"
-      ? unavailableResponse(policy, "request_failed")
-      : null;
+    return failsClosed ? unavailableResponse(policy, "request_failed") : null;
   }
 }
