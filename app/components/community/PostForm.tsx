@@ -97,6 +97,7 @@ type ReviewOption = {
 type PickerKind = "region" | "category";
 type ConfirmMode = "save" | "leave";
 type ImageProgressStage = "optimizing" | ReviewImageUploadStage;
+type ImageError = { kind: "attachment" | "cleanup"; message: string };
 
 const GOOD_OPTION_KEYS = new Set(GOOD_REVIEW_OPTIONS.map((option) => option.key));
 const BAD_OPTION_KEYS = new Set(BAD_REVIEW_OPTIONS.map((option) => option.key));
@@ -151,6 +152,39 @@ function getSaveErrorMessage(result: PostFormResponse, fallbackMessage: string) 
   }
 
   return result.message || fallbackMessage;
+}
+
+export function getPostFormSaveDialog({
+  isEditMode,
+  hasAttachmentError,
+  hasSelectedImage,
+}: {
+  isEditMode: boolean;
+  hasAttachmentError: boolean;
+  hasSelectedImage: boolean;
+}) {
+  if (!isEditMode && hasAttachmentError && !hasSelectedImage) {
+    return {
+      title: "리뷰 저장",
+      description: "사진을 첨부하지 못했습니다. 사진 없이 저장하시겠습니까?",
+      cancelLabel: "계속 작성",
+      confirmLabel: "사진 없이 저장",
+    };
+  }
+
+  return isEditMode
+    ? {
+        title: "리뷰 저장",
+        description: "수정된 리뷰를 저장하시겠습니까?",
+        cancelLabel: "아니요",
+        confirmLabel: "저장하기",
+      }
+    : {
+        title: "리뷰 저장",
+        description: "리뷰를 저장하시겠습니까?",
+        cancelLabel: "취소",
+        confirmLabel: "저장",
+      };
 }
 
 export function getPostFormLeaveNavigation({
@@ -212,7 +246,7 @@ export default function PostForm({
   const [activePicker, setActivePicker] = useState<PickerKind | null>(null);
   const [confirmMode, setConfirmMode] = useState<ConfirmMode | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
-  const [imageErrorMessage, setImageErrorMessage] = useState("");
+  const [imageError, setImageError] = useState<ImageError | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isImageProcessing, setIsImageProcessing] = useState(false);
   const [imageProgressStage, setImageProgressStage] = useState<ImageProgressStage | null>(null);
@@ -233,6 +267,7 @@ export default function PostForm({
   const trimmedMenuName = menuName.trim();
   const trimmedOverallReview = overallReview.trim();
   const isEditMode = mode === "edit";
+  const hasAttachmentError = imageError?.kind === "attachment";
   const isDirty =
     storeName !== initialStoreValue ||
     menuName !== initialMenuValue ||
@@ -355,7 +390,7 @@ export default function PostForm({
     setIsImageProcessing(true);
     imageProgressStageRef.current = "optimizing";
     setImageProgressStage("optimizing");
-    setImageErrorMessage("");
+    setImageError(null);
 
     try {
       const processed = await prepareReviewImageForUpload(file);
@@ -422,12 +457,13 @@ export default function PostForm({
         }
         setPreparedImage(null);
         replaceSelectedImage(null);
-        setImageErrorMessage(
-          error instanceof ClientReviewImageError ||
+        setImageError({
+          kind: "attachment",
+          message: error instanceof ClientReviewImageError ||
             error instanceof ClientReviewImageUploadError
             ? error.message
             : "사진을 처리하지 못했습니다. 다른 사진을 선택해 주세요.",
-        );
+        });
       }
     } finally {
       if (selectionVersion === imageSelectionVersionRef.current) {
@@ -444,7 +480,8 @@ export default function PostForm({
       return;
     }
 
-    imageSelectionVersionRef.current += 1;
+    const selectionVersion = imageSelectionVersionRef.current + 1;
+    imageSelectionVersionRef.current = selectionVersion;
     imageUploadAbortRef.current?.abort();
     imageUploadAbortRef.current = null;
     const imageId = preparedImageIdRef.current;
@@ -456,12 +493,17 @@ export default function PostForm({
       setIsInitialImageRemoved(true);
     }
 
-    setImageErrorMessage("");
+    setImageError(null);
 
-    if (imageId && !(await cancelReviewImageUpload(imageId))) {
-      setImageErrorMessage(
-        "사진 정리가 지연되고 있습니다. 잠시 후 다시 선택해 주세요.",
-      );
+    if (
+      imageId &&
+      !(await cancelReviewImageUpload(imageId)) &&
+      selectionVersion === imageSelectionVersionRef.current
+    ) {
+      setImageError({
+        kind: "cleanup",
+        message: "사진 정리가 지연되고 있습니다. 잠시 후 다시 선택해 주세요.",
+      });
     }
   }
 
@@ -548,7 +590,9 @@ export default function PostForm({
     record({ event: "review_save_started", properties: analyticsContext });
     setIsSubmitting(true);
     setErrorMessage("");
-    setImageErrorMessage("");
+    if (isEditMode || !hasAttachmentError) {
+      setImageError(null);
+    }
 
     try {
       const imageId = selectedImage ? preparedImageId : null;
@@ -703,19 +747,11 @@ export default function PostForm({
     );
   }
 
-  const saveDialog = isEditMode
-    ? {
-        title: "리뷰 저장",
-        description: "수정된 리뷰를 저장하시겠습니까?",
-        cancelLabel: "아니요",
-        confirmLabel: "저장하기",
-      }
-    : {
-        title: "리뷰 저장",
-        description: "리뷰를 저장하시겠습니까?",
-        cancelLabel: "취소",
-        confirmLabel: "저장",
-      };
+  const saveDialog = getPostFormSaveDialog({
+    isEditMode,
+    hasAttachmentError,
+    hasSelectedImage: Boolean(visibleImageUrl),
+  });
   const leaveDialog = isEditMode
     ? {
         title: "리뷰 수정 취소",
@@ -821,9 +857,9 @@ export default function PostForm({
                     : "사진을 안전하게 처리하는 중입니다."}
             </p>
           ) : null}
-          {imageErrorMessage ? (
+          {imageError ? (
             <p aria-live="polite" className="mt-2 text-xs font-semibold leading-5 text-[#e53948]">
-              {imageErrorMessage}
+              {imageError.message}
             </p>
           ) : null}
         </section>
