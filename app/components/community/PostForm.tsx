@@ -154,6 +154,11 @@ function getSaveErrorMessage(result: PostFormResponse, fallbackMessage: string) 
   return result.message || fallbackMessage;
 }
 
+export function getSavePhotoRejection(code?: string): ImageError | null {
+  if (code !== "IMAGE_EXPIRED" && code !== "INVALID_REVIEW_IMAGE") return null;
+  return { kind: "attachment", message: "사진을 저장할 수 없습니다. 사진을 다시 선택해 주세요." };
+}
+
 export function getPostFormSaveDialog({
   isEditMode,
   hasAttachmentError,
@@ -622,9 +627,11 @@ export default function PostForm({
       if (!response.ok || !result.success || !result.data) {
         record({ event: "review_save_failed", properties: { ...analyticsContext,
           error: response.status === 401 ? "auth" : response.status === 409 ? "conflict" : response.status === 429 ? "rate_limit" : response.status >= 500 ? "server" : "validation" } });
-        if (result.code === "IMAGE_EXPIRED" || result.code === "INVALID_REVIEW_IMAGE") {
+        const rejectedPhoto = getSavePhotoRejection(result.code);
+        if (rejectedPhoto) {
           setPreparedImage(null);
           replaceSelectedImage(null);
+          if (!isEditMode && imageId) setImageError(rejectedPhoto);
         }
 
         setConfirmMode(null);
