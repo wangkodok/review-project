@@ -13,11 +13,12 @@ Next.js App Router 기반의 익명 리뷰 커뮤니티 서비스입니다. 현�
 - 닉네임 조회 및 변경
 - 리뷰 목록, 지역·카테고리 필터, 정렬과 `더보기`
 - 매장명·메뉴·지역·카테고리·장단점·한마디로 구성된 음식 리뷰 작성, 상세 조회, 수정과 삭제
+- 리뷰 대표 사진 첨부와 사진 없이 저장
 - 게시 글 좋아요 토글과 사용자별 조회수 중복 방지
 - 게시 글 검색과 로그인 사용자의 최근 검색어 저장·삭제
 - 내가 작성한 게시 글과 활동 통계 조회
 - 로그인한 비소유자의 리뷰 신고 접수
-- 최근 로그인 재인증과 외부 Provider 연결 해제를 포함한 회원 탈퇴
+- 현재 로그인 세션과 삭제 동의를 확인하는 회원 탈퇴. Kakao는 연결 해제를 처리하며 Google은 서비스 내부 계정만 삭제합니다.
 - 개인정보처리방침 공개
 
 ## 기술 스택
@@ -80,7 +81,10 @@ Client
 - `DELETE /api/search/histories/:historyId`
 - `GET|PATCH /api/profile`
 - `GET /api/my/posts`
-- `GET|POST|DELETE /api/withdraw/reauth`
+- `POST /api/review-images`
+- `POST /api/review-images/upload-slot`
+- `POST /api/review-images/:imageId/finalize`
+- `DELETE /api/review-images/:imageId`
 - `DELETE /api/withdraw`
 - `POST /api/webhooks/kakao/account-events`
 
@@ -166,7 +170,7 @@ npm run build
 
 - 댓글
 - 신고 관리자 화면, 신고 처리·알림과 자동 제재
-- 이미지 업로드와 프로필 이미지
+- 프로필 이미지 업로드 (리뷰 대표 사진은 제공)
 - 알림, 팔로우와 북마크
 - Supabase Auth와 브라우저 직접 DB 접근
 - Supabase RLS
