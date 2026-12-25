@@ -14,10 +14,11 @@ import {
 } from "@/app/components/profile/myPostsClient";
 import { PROFILE_QUERY_KEY, type ProfileUser } from "@/app/components/profile/profileClient";
 import type { CommunityPost, PostsPage } from "@/app/types/post";
-import PageBackHeader from "../common/PageBackHeader";
 import PostMoreMenu from "./PostMoreMenu";
 import PostActionSummary from "./PostActionSummary";
 import { buildReviewReportHref } from "./reviewReportClient";
+import Header_02 from "../Header_02";
+import HistoryBackButton from "../common/HistoryBackButton";
 
 type PostDetailData = CommunityPost & {
   updatedAt: string;
@@ -149,34 +150,31 @@ export default function PostDetail({
     router.back();
   }
 
+  // 헤더 메뉴(수정, 삭제)
+  const detailMenu = query.data && isAuthenticated ? (
+    <PostMoreMenu
+      editHref={source === "my-posts" ? `/community/${query.data.id}/edit?from=my-posts` : undefined}
+      fullHeightAction
+      menuAlignEndOffset={16}
+      mode={query.data.isOwner ? "owner" : "report"}
+      onDeleteSuccess={source === "my-posts" ? handleDeleteSuccess : undefined}
+      postId={query.data.id}
+      reportHref={query.data.isOwner ? undefined : buildReviewReportHref(query.data.id, "detail")}
+    />
+  ) : null;
+
   return (
-    <section className="-mx-4 -mt-5 bg-white">
-      <PageBackHeader
-        flush
-        onBack={() => router.back()}
+    <section className="">
+      <Header_02 
+        headerCSS="sticky top-0 z-30 grid h-14 grid-cols-[56px_minmax(0,1fr)_56px] items-center border-b border-[#dbdbdb] bg-white" 
+        left={<HistoryBackButton />}
         right={
-          query.data && isAuthenticated ? (
-            <PostMoreMenu
-              editHref={
-                source === "my-posts"
-                  ? `/community/${query.data.id}/edit?from=my-posts`
-                  : undefined
-              }
-              fullHeightAction
-              menuAlignEndOffset={16}
-              mode={query.data.isOwner ? "owner" : "report"}
-              onDeleteSuccess={source === "my-posts" ? handleDeleteSuccess : undefined}
-              postId={query.data.id}
-              reportHref={
-                query.data.isOwner
-                  ? undefined
-                  : buildReviewReportHref(query.data.id, "detail")
-              }
-            />
-          ) : null
+          <div 
+            className="grid size-14 place-items-center" 
+          >
+            {detailMenu}
+          </div>
         }
-        sticky
-        title=""
       />
 
       {query.isLoading ? <PostDetailSkeleton /> : null}

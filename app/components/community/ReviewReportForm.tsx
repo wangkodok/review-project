@@ -4,7 +4,6 @@ import { Check, Siren } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { KeyboardEvent, useEffect, useRef, useState } from "react";
 import type { ReportReason } from "@/app/lib/reports/input";
-import PageBackHeader from "../common/PageBackHeader";
 import ReviewConfirmDialog from "./ReviewConfirmDialog";
 import {
   canSubmitReviewReport,
@@ -12,6 +11,8 @@ import {
   shouldUseReviewHistoryBack,
   type ReviewReportSource,
 } from "./reviewReportClient";
+import Header_02 from "../Header_02";
+import HistoryBackButton from "../common/HistoryBackButton";
 
 const REPORT_REASON_OPTIONS: ReadonlyArray<{
   key: ReportReason;
@@ -186,9 +187,11 @@ export default function ReviewReportForm({
 
   return (
     <section className="-mb-24 min-h-[calc(100dvh-1.25rem)] bg-white">
-      <PageBackHeader
-        onBack={handleBack}
+      <Header_02
         title="신고하기"
+        headerCSS="grid h-14 grid-cols-[56px_minmax(0,1fr)_56px] items-center border-b border-[#dbdbdb] bg-white"
+        h1CSS="truncate text-center"
+        left={<HistoryBackButton onBack={handleBack} />}
       />
 
       <div className="-mx-4">

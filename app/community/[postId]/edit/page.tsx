@@ -1,11 +1,12 @@
 import { getServerSession } from "next-auth";
 import Link from "next/link";
 import LoginOptions from "@/app/components/auth/LoginOptions";
-import PageBackHeader from "@/app/components/common/PageBackHeader";
 import PostForm from "@/app/components/community/PostForm";
 import { authOptions } from "@/app/lib/auth/options";
 import { getPostForEdit } from "@/app/lib/posts/service";
 import { isReviewImageUploadEnabled } from "@/app/lib/reviewImages/config";
+import HistoryBackButton from "@/app/components/common/HistoryBackButton";
+import Header_02 from "@/app/components/Header_02";
 
 type EditPostPageProps = {
   params: Promise<{
@@ -20,13 +21,21 @@ export default async function EditPostPage({ params, searchParams }: EditPostPag
   const { postId } = await params;
   const { from } = await searchParams;
   const session = await getServerSession(authOptions);
-  const returnSource =
-    from === "my-posts" || from === "community" ? from : undefined;
+  const returnSource = from === "my-posts" || from === "community" ? from : undefined;
+
+  const unavailableHeader = (
+    <Header_02
+      title="리뷰 수정"
+      headerCSS="grid h-14 grid-cols-[56px_minmax(0,1fr)_56px] items-center border-b border-neutral-200 bg-white"
+      h1CSS="truncate text-center"
+      left={<HistoryBackButton />}
+    />
+  );
 
   if (!session?.user?.id) {
     return (
       <section className="space-y-5">
-        <PageBackHeader title="리뷰 수정" />
+        {unavailableHeader}
         <div className="rounded-lg border border-neutral-200 bg-white p-6 text-center">
           <p className="text-sm font-semibold text-neutral-950">로그인이 필요합니다.</p>
           <p className="mt-2 text-sm leading-6 text-neutral-500">
@@ -43,7 +52,7 @@ export default async function EditPostPage({ params, searchParams }: EditPostPag
   if (!post) {
     return (
       <section className="space-y-5">
-        <PageBackHeader title="리뷰 수정" />
+        {unavailableHeader}
         <div className="rounded-lg border border-neutral-200 bg-white p-6 text-center">
           <p className="text-sm font-semibold text-neutral-950">
             존재하지 않는 게시글입니다.
@@ -62,7 +71,7 @@ export default async function EditPostPage({ params, searchParams }: EditPostPag
   if (post.user_id !== session.user.id) {
     return (
       <section className="space-y-5">
-        <PageBackHeader title="리뷰 수정" />
+        {unavailableHeader}
         <div className="rounded-lg border border-neutral-200 bg-white p-6 text-center">
           <p className="text-sm font-semibold text-neutral-950">수정 권한이 없습니다.</p>
           <Link

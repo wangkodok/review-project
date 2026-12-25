@@ -5,7 +5,6 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { ChevronDown, Search, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import PageBackHeader from "@/app/components/common/PageBackHeader";
 import type { PostCategory, PostRegion, PostsPage } from "@/app/types/post";
 import PostRows from "./PostRows";
 import ReviewListControls, {
@@ -13,6 +12,8 @@ import ReviewListControls, {
   type ReviewSortValue,
 } from "./ReviewListControls";
 import ReviewPickerDialog from "./ReviewPickerDialog";
+import Header_02 from "../Header_02";
+import HistoryBackButton from "../common/HistoryBackButton";
 
 type PickerKind = "region" | "category" | null;
 
@@ -482,11 +483,14 @@ export default function SearchPosts({ isAuthenticated }: { isAuthenticated: bool
   const pickerTitle = pickerKind === "region" ? "지역 선택" : "카테고리 선택";
 
   return (
-    <section>
+    <div title="검색">
       <div className="sticky top-0 z-20 bg-white">
-        <PageBackHeader
-          onBack={handleBack}
+        {/* 검색 헤더 영역 */}
+        <Header_02
           title="검색"
+          headerCSS="grid h-14 grid-cols-[56px_minmax(0,1fr)_56px] items-center border-b border-[#dbdbdb] bg-white"
+          h1CSS="truncate text-center"
+          left={<HistoryBackButton onBack={handleBack} />}
         />
 
         <div className="-mx-4 bg-white px-4 py-4">
@@ -544,6 +548,7 @@ export default function SearchPosts({ isAuthenticated }: { isAuthenticated: bool
           </form>
         </div>
 
+        {/* 최신순 메뉴, 카테고리 선택 */}
         {
           hasSearched ? (
             <section
@@ -597,7 +602,7 @@ export default function SearchPosts({ isAuthenticated }: { isAuthenticated: bool
       </div>
 
       {!hasSearched ? (
-        <section className="-mx-4 bg-white" aria-labelledby="recent-search-title">
+        <section className="" aria-labelledby="recent-search-title">
           <div className="flex h-14 items-center justify-between px-4">
             <h2 className="text-base font-bold leading-6 text-[#121212]" id="recent-search-title">
               최근 검색어
@@ -771,6 +776,6 @@ export default function SearchPosts({ isAuthenticated }: { isAuthenticated: bool
         title={pickerTitle}
         value={pickerValue}
       />
-    </section>
+    </div>
   );
 }

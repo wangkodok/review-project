@@ -40,9 +40,10 @@ import {
 } from "@/app/lib/reviewImages/clientUpload";
 import type { ReadyReviewImage } from "@/app/lib/reviewImages/uploadContract";
 import type { PostImage } from "@/app/types/post";
-import PageBackHeader from "../common/PageBackHeader";
 import ReviewConfirmDialog from "./ReviewConfirmDialog";
 import ReviewPickerDialog, { ReviewPickerOption } from "./ReviewPickerDialog";
+import Header_02 from "../Header_02";
+import HistoryBackButton from "../common/HistoryBackButton";
 
 type PostFormResponse = {
   success: boolean;
@@ -773,19 +774,23 @@ export default function PostForm({
 
   return (
     <form className="pb-8" onSubmit={handleSubmitRequest}>
-      <PageBackHeader
-        onBack={handleBack}
+      {/* 헤더v2 */}
+      <Header_02 
+        title={isEditMode ? "리뷰 수정" : "리뷰 작성"} 
+        headerCSS="sticky top-0 z-30 grid h-14 grid-cols-[56px_minmax(0,1fr)_56px] items-center border-b border-[#dbdbdb] bg-white" 
+        h1CSS="truncate text-center" 
+        left={
+          <HistoryBackButton onBack={handleBack} />
+        }
         right={
-          <button
-            className="h-14 w-14 text-base text-neutral-950 disabled:text-neutral-400"
-            disabled={isSaveDisabled}
-            type="submit"
+          <button 
+            type="submit" 
+            disabled={isSaveDisabled} 
+            className="size-14 text-base font-medium text-neutral-950 disabled:text-neutral-400" 
           >
-            <span className="font-medium">저장</span>
+            저장
           </button>
         }
-        sticky
-        title={isEditMode ? "리뷰 수정" : "리뷰 작성"}
       />
 
       <div className="flex h-12 items-center justify-end text-base">
