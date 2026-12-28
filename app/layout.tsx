@@ -3,6 +3,7 @@ import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./globals.css";
 import Header from "./components/layout/Header";
 import BottomTab from "./components/layout/BottomTab";
+import BottomTab_02 from "./components/BottomTab_02";
 import QueryProvider from "./components/providers/QueryProvider";
 import AnalyticsObserver from "./components/analytics/AnalyticsObserver";
 import OperatorQaObserver from "./components/analytics/OperatorQaObserver";
@@ -55,9 +56,9 @@ export default function RootLayout({
           nodeEnv={process.env.NODE_ENV}
         />}
         <QueryProvider>
-          <div className={`w-[${480}px] mx-auto max-w-full`}>
+          <div className={`app-shell mx-auto flex min-h-dvh w-[${480}px] max-w-full flex-col`}>
             {children}
-            <BottomTab />
+            <BottomTab_02 />
           </div>
         </QueryProvider>
       </body>
