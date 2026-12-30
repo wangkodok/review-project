@@ -5,9 +5,6 @@ import Header from "./components/layout/Header";
 import BottomTab from "./components/layout/BottomTab";
 import BottomTab_02 from "./components/BottomTab_02";
 import QueryProvider from "./components/providers/QueryProvider";
-import AnalyticsObserver from "./components/analytics/AnalyticsObserver";
-import OperatorQaObserver from "./components/analytics/OperatorQaObserver";
-import { isOperatorQaEnabled } from "./lib/analytics/operatorQa";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.sseullae.com"),
@@ -42,19 +39,9 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const operatorQaEnabled = isOperatorQaEnabled({ nodeEnv: process.env.NODE_ENV,
-    deploymentEnv: process.env.VERCEL_ENV, flag: process.env.POSTHOG_OPERATOR_QA_ENABLED });
   return (
     <html lang="ko">
       <body>
-        {operatorQaEnabled ? <OperatorQaObserver /> : <AnalyticsObserver
-          projectToken={process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN}
-          host={process.env.NEXT_PUBLIC_POSTHOG_HOST}
-          analyticsFlag={process.env.NEXT_PUBLIC_POSTHOG_ANALYTICS_ENABLED}
-          replayFlag={process.env.NEXT_PUBLIC_POSTHOG_REPLAY_ENABLED}
-          deploymentEnv={process.env.VERCEL_ENV}
-          nodeEnv={process.env.NODE_ENV}
-        />}
         <QueryProvider>
           <div className={`app-shell mx-auto flex min-h-dvh w-[${480}px] max-w-full flex-col`}>
             {children}
