@@ -1,7 +1,7 @@
 "use client";
 
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { ChevronDown, PenLine } from "lucide-react";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { PenLine } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ReviewWriteLoginDialog from "@/app/components/auth/ReviewWriteLoginDialog";
@@ -13,6 +13,7 @@ import ReviewListControls, {
   type ReviewSortValue,
 } from "./ReviewListControls";
 import ReviewPickerDialog from "./ReviewPickerDialog";
+import LoadMoreButton from "../LoadMoreButton";
 
 type PickerKind = "region" | "category" | null;
 
@@ -118,14 +119,21 @@ async function fetchPosts({
     throw new Error(result.message || "리뷰 목록을 불러오지 못했습니다.");
   }
 
+  if (!Array.isArray(result.data.posts) || result.data.posts.some((post) => typeof post?.id !== "string")) {
+    throw new Error("리뷰 목록의 응답 형식이 올바르지 않습니다.");
+  }
+
   return result.data;
 }
 
 export default function CommunityList({ isAuthenticated }: { isAuthenticated: boolean }) {
+  const queryClient = useQueryClient();
+
   const [sort, setSort] = useState<ReviewSortValue>("latest");
   const [categorySlug, setCategorySlug] = useState("");
   const [regionSlug, setRegionSlug] = useState("");
   const [withImage, setWithImage] = useState(false);
+
   const [pickerKind, setPickerKind] = useState<PickerKind>(null);
   const [deletedPostIds, setDeletedPostIds] = useState<Set<string>>(() => new Set());
   const [successMessage, setSuccessMessage] = useState("");
@@ -167,6 +175,7 @@ export default function CommunityList({ isAuthenticated }: { isAuthenticated: bo
   );
   const hasActiveFilters = Boolean(regionSlug || categorySlug || withImage);
   const hasReferenceDataError = regionsQuery.isError || categoriesQuery.isError;
+  const isListRefreshError = postsQuery.isRefetchError && !postsQuery.isFetchNextPageError;
 
   useEffect(() => {
     if (!successMessage) {
@@ -182,6 +191,9 @@ export default function CommunityList({ isAuthenticated }: { isAuthenticated: bo
       const next = new Set(current);
       next.add(postId);
       return next;
+    });
+    void queryClient.invalidateQueries({
+      queryKey: ["posts"],
     });
     setSuccessMessage("리뷰가 삭제되었습니다.");
   }
@@ -217,6 +229,7 @@ export default function CommunityList({ isAuthenticated }: { isAuthenticated: bo
           categoryDisabled={!categoriesQuery.data}
           categoryLabel={selectedCategory?.name ?? "카테고리"}
           count={totalCount}
+          countLabel={postsQuery.data ? undefined : postsQuery.isLoading ? "불러오는 중" : ""}
           filtersActive={hasActiveFilters}
           onCategoryClick={() => setPickerKind("category")}
           onClearFilters={clearFilters}
@@ -248,6 +261,15 @@ export default function CommunityList({ isAuthenticated }: { isAuthenticated: bo
         ) : null}
       </div>
 
+      {postsQuery.isPaused && (
+        <p
+          role="status"
+          className="px-4 py-6 text-center text-sm text-neutral-500"
+        >
+          인터넷 연결을 기다리고 있습니다.
+        </p>
+      )}
+
       {postsQuery.isLoading ? (
         <div aria-label="리뷰 목록을 불러오는 중" role="status">
           <ReviewListSkeleton />
@@ -256,7 +278,7 @@ export default function CommunityList({ isAuthenticated }: { isAuthenticated: bo
         </div>
       ) : null}
 
-      {postsQuery.isError ? (
+      {postsQuery.isLoadingError ? (
         <div className="px-4 py-14 text-center">
           <p className="text-sm font-semibold text-[#121212]">
             리뷰 목록을 불러오지 못했습니다.
@@ -271,7 +293,27 @@ export default function CommunityList({ isAuthenticated }: { isAuthenticated: bo
         </div>
       ) : null}
 
-      {!postsQuery.isLoading && !postsQuery.isError && posts.length ? (
+      {isListRefreshError && postsQuery.isFetching && (
+        <p role="status">
+          리뷰 목록을 다시 불러오는 중입니다.
+        </p>
+      )}
+
+      {isListRefreshError && !postsQuery.isFetching && !postsQuery.isPaused && (
+        <div role="alert" className="px-4 py-6 text-center">
+          <p className="text-sm text-red-600">
+            최신 리뷰를 불러오지 못했습니다.
+          </p>
+          <button
+            type="button"
+            onClick={() => postsQuery.refetch()}
+          >
+            다시 시도
+          </button>
+        </div>
+      )}
+
+      {postsQuery.data && posts.length > 0 ? (
         <PostRows
           getEditHref={(post) => `/community/${post.id}/edit?from=community`}
           isAuthenticated={isAuthenticated}
@@ -282,7 +324,7 @@ export default function CommunityList({ isAuthenticated }: { isAuthenticated: bo
         />
       ) : null}
 
-      {!postsQuery.isLoading && !postsQuery.isError && !posts.length ? (
+      {postsQuery.data && !isListRefreshError && posts.length === 0 && !postsQuery.hasNextPage ? (
         <div className="px-4 py-20 text-center">
           <p className="text-[15px] leading-6 text-[#686868]">
             {hasActiveFilters
@@ -292,17 +334,26 @@ export default function CommunityList({ isAuthenticated }: { isAuthenticated: bo
         </div>
       ) : null}
 
-      {postsQuery.hasNextPage && !postsQuery.isError ? (
+      {/* 더 보기 버튼 */}
+      {postsQuery.hasNextPage && !isListRefreshError ? (
         <div className="px-4 pb-6 pt-5">
-          <button
-            className="flex h-11 w-full items-center justify-center gap-2 rounded border border-[#dbdbdb] bg-white text-sm text-[#121212] disabled:text-[#686868]"
-            disabled={postsQuery.isFetchingNextPage}
+          {postsQuery.isFetchNextPageError &&
+            !postsQuery.isFetching &&
+            !postsQuery.isPaused && (
+              <p
+                role="alert"
+                className="mb-3 text-center text-sm text-red-600"
+              >
+                추가 리뷰를 불러오지 못했습니다.
+              </p>
+            )}
+
+          <LoadMoreButton
+            isLoading={postsQuery.isFetchingNextPage}
+            isError={postsQuery.isFetchNextPageError}
+            disabled={postsQuery.isFetching || postsQuery.isPaused}
             onClick={() => postsQuery.fetchNextPage()}
-            type="button"
-          >
-            <span>{postsQuery.isFetchingNextPage ? "불러오는 중" : "더보기"}</span>
-            <ChevronDown aria-hidden="true" size={16} strokeWidth={1.3} />
-          </button>
+          />
         </div>
       ) : null}
 
